@@ -1,0 +1,515 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>অটোমেটিক সার্টিফিকেট জেনারেটর</title>
+    <!-- Google Fonts for Bangla & English -->
+    <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700&family=Hind+Siliguri:wght@400;500;600;700&family=Playfair+Display:ital,wght@0,600;0,700;1,600&display=swap" rel="stylesheet">
+    <!-- html2canvas & jsPDF CDN -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+
+    <style>
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+        body {
+            font-family: 'Hind Siliguri', sans-serif;
+            background-color: #f0f2f5;
+            color: #333;
+            padding: 20px;
+        }
+        .header-title {
+            text-align: center;
+            margin-bottom: 20px;
+            color: #1a2a44;
+        }
+        .main-container {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 25px;
+            max-width: 1400px;
+            margin: 0 auto;
+            justify-content: center;
+        }
+        /* ইনপুট ফর্ম ডিজাইন */
+        .form-panel {
+            flex: 1;
+            min-width: 320px;
+            max-width: 420px;
+            background: #ffffff;
+            padding: 20px;
+            border-radius: 10px;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.08);
+            height: fit-content;
+        }
+        .form-panel h3 {
+            margin-bottom: 15px;
+            color: #1a2a44;
+            border-bottom: 2px solid #d4af37;
+            padding-bottom: 5px;
+        }
+        .form-group {
+            margin-bottom: 12px;
+        }
+        .form-group label {
+            display: block;
+            font-weight: 600;
+            margin-bottom: 4px;
+            font-size: 14px;
+        }
+        .form-group input, .form-group textarea {
+            width: 100%;
+            padding: 8px 10px;
+            border: 1px solid #ccc;
+            border-radius: 5px;
+            font-family: 'Hind Siliguri', sans-serif;
+            font-size: 14px;
+        }
+        .form-group input:focus, .form-group textarea:focus {
+            outline: none;
+            border-color: #1a2a44;
+        }
+        .btn-group {
+            display: flex;
+            gap: 10px;
+            margin-top: 20px;
+        }
+        .btn {
+            flex: 1;
+            padding: 12px;
+            border: none;
+            border-radius: 6px;
+            font-size: 15px;
+            font-weight: 600;
+            cursor: pointer;
+            color: #fff;
+            font-family: 'Hind Siliguri', sans-serif;
+            transition: 0.3s;
+        }
+        .btn-jpg { background-color: #1a2a44; }
+        .btn-jpg:hover { background-color: #2c446e; }
+        .btn-pdf { background-color: #b8860b; }
+        .btn-pdf:hover { background-color: #996f08; }
+
+        /* প্রিভিউ এরিয়া */
+        .preview-wrapper {
+            flex: 2;
+            min-width: 340px;
+            overflow-x: auto;
+            display: flex;
+            justify-content: center;
+            align-items: flex-start;
+        }
+
+        /* সার্টিফিকেট ক্যানভাস (A4 Landscape Ratio: 1000px x 707px) */
+        #certificate {
+            width: 1000px;
+            height: 707px;
+            background: #fffdf7;
+            position: relative;
+            padding: 25px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.15);
+            flex-shrink: 0;
+        }
+        .outer-border {
+            width: 100%;
+            height: 100%;
+            border: 8px solid #1a2a44;
+            padding: 6px;
+            position: relative;
+        }
+        .inner-border {
+            width: 100%;
+            height: 100%;
+            border: 3px solid #d4af37;
+            padding: 30px 50px;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            position: relative;
+            background-image: radial-gradient(circle, rgba(212,175,55,0.06) 1px, transparent 1px);
+            background-size: 20px 20px;
+        }
+        /* কোণার ডেকোরেশন */
+        .corner {
+            position: absolute;
+            width: 35px;
+            height: 35px;
+            border: 4px solid #d4af37;
+        }
+        .top-left { top: 8px; left: 8px; border-right: none; border-bottom: none; }
+        .top-right { top: 8px; right: 8px; border-left: none; border-bottom: none; }
+        .bottom-left { bottom: 8px; left: 8px; border-right: none; border-top: none; }
+        .bottom-right { bottom: 8px; right: 8px; border-left: none; border-top: none; }
+
+        /* জলছাপ (Watermark) */
+        .watermark {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            font-size: 90px;
+            font-weight: 700;
+            color: rgba(26, 42, 68, 0.04);
+            white-space: nowrap;
+            pointer-events: none;
+            z-index: 0;
+            text-transform: uppercase;
+        }
+
+        /* সার্টিফিকেট হেডার */
+        .cert-header {
+            text-align: center;
+            z-index: 1;
+        }
+        .cert-logo {
+            max-height: 65px;
+            margin-bottom: 5px;
+            display: none;
+            margin-left: auto;
+            margin-right: auto;
+        }
+        .inst-name {
+            font-size: 32px;
+            font-weight: 700;
+            color: #1a2a44;
+            line-height: 1.2;
+        }
+        .inst-address {
+            font-size: 15px;
+            color: #555;
+            margin-top: 2px;
+        }
+        .cert-badge {
+            display: inline-block;
+            margin-top: 15px;
+            padding: 6px 35px;
+            background: #1a2a44;
+            color: #d4af37;
+            font-family: 'Cinzel', 'Hind Siliguri', serif;
+            font-size: 24px;
+            font-weight: 700;
+            letter-spacing: 2px;
+            border-radius: 30px;
+            border: 2px solid #d4af37;
+        }
+
+        /* সার্টিফিকেট বডি */
+        .cert-body {
+            text-align: center;
+            z-index: 1;
+            margin: 10px 0;
+        }
+        .present-text {
+            font-size: 17px;
+            color: #444;
+        }
+        .recipient-name {
+            font-family: 'Playfair Display', 'Hind Siliguri', serif;
+            font-size: 38px;
+            font-weight: 700;
+            color: #b8860b;
+            border-bottom: 2px dashed #1a2a44;
+            display: inline-block;
+            padding: 0 30px;
+            margin: 8px 0;
+        }
+        .recipient-details {
+            font-size: 16px;
+            color: #333;
+            margin-bottom: 12px;
+            font-weight: 500;
+        }
+        .cert-description {
+            font-size: 18px;
+            line-height: 1.7;
+            color: #222;
+            max-width: 800px;
+            margin: 0 auto;
+        }
+
+        /* সার্টিফিকেট ফুটার (তারিখ, অটো সীল, স্বাক্ষর) */
+        .cert-footer {
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-end;
+            z-index: 1;
+            padding-top: 10px;
+        }
+        .footer-box {
+            text-align: center;
+            width: 220px;
+        }
+        .sig-img {
+            max-height: 50px;
+            display: none;
+            margin: 0 auto 2px auto;
+        }
+        .line {
+            border-top: 1.5px solid #1a2a44;
+            padding-top: 5px;
+            font-size: 15px;
+            font-weight: 600;
+            color: #1a2a44;
+        }
+        .sub-line {
+            font-size: 13px;
+            color: #555;
+        }
+
+        /* অটো সার্কুলার সীল (SVG Seal) */
+        .auto-seal-container {
+            display: flex;
+            justify-content: center;
+            align-items: center;
+        }
+        #autoSealSvg {
+            width: 125px;
+            height: 125px;
+            transform: rotate(-12deg);
+            opacity: 0.88;
+        }
+    </style>
+</head>
+<body>
+
+    <h2 class="header-title">অটোমেটিক সার্টিফিকেট ও সীল জেনারেটর</h2>
+
+    <div class="main-container">
+        <!-- বাম পাশের ইনপুট ফর্ম -->
+        <div class="form-panel">
+            <h3>তথ্য পূরণ করুন</h3>
+            
+            <div class="form-group">
+                <label>প্রতিষ্ঠানের লোগো (ঐচ্ছিক)</label>
+                <input type="file" id="logoInput" accept="image/*">
+            </div>
+
+            <div class="form-group">
+                <label>প্রতিষ্ঠানের নাম</label>
+                <input type="text" id="instNameInput" value="আদর্শ কম্পিউটার ট্রেনিং ইনস্টিটিউট" oninput="updateCert()">
+            </div>
+
+            <div class="form-group">
+                <label>প্রতিষ্ঠানের ঠিকানা</label>
+                <input type="text" id="instAddrInput" value="রায়পুরা, নরসিংদী, বাংলাদেশ" oninput="updateCert()">
+            </div>
+
+            <div class="form-group">
+                <label>সার্টিফিকেটের শিরোনাম</label>
+                <input type="text" id="certTitleInput" value="সনদপত্র / CERTIFICATE" oninput="updateCert()">
+            </div>
+
+            <div class="form-group">
+                <label>প্রাপকের নাম</label>
+                <input type="text" id="recNameInput" value="সালমান ফারসী" oninput="updateCert()">
+            </div>
+
+            <div class="form-group">
+                <label>পিতার নাম ও প্রাপকের ঠিকানা</label>
+                <input type="text" id="recDetailsInput" value="পিতা: মোঃ আব্দুল করিম | ঠিকানা: বাঁশগাড়ী, রায়পুরা, নরসিংদী" oninput="updateCert()">
+            </div>
+
+            <div class="form-group">
+                <label>বর্ণনা / কোর্সের বিবরণ</label>
+                <textarea id="descInput" rows="3" oninput="updateCert()">তিনি অত্র প্রতিষ্ঠান থেকে ৩ মাস মেয়াদী "অফিস অ্যাপ্লিকেশন ও গ্রাফিক ডিজাইন" কোর্সটি অত্যন্ত সফলতা ও কৃতিত্বের সাথে সম্পন্ন করেছেন। আমরা তাঁর উজ্জ্বল ভবিষ্যৎ ও সর্বাঙ্গীণ মঙ্গল কামনা করি।</textarea>
+            </div>
+
+            <div class="form-group">
+                <label>প্রদানের তারিখ</label>
+                <input type="text" id="dateInput" value="০৫ ডিসেম্বর, ২০২৬" oninput="updateCert()">
+            </div>
+
+            <div class="form-group">
+                <label>স্বাক্ষরকারীর নাম ও পদবী</label>
+                <input type="text" id="sigNameInput" value="পরিচালক / অধ্যক্ষ" oninput="updateCert()">
+            </div>
+
+            <div class="form-group">
+                <label>ডিজিটাল স্বাক্ষর ছবি (ঐচ্ছিক)</label>
+                <input type="file" id="sigInput" accept="image/*">
+            </div>
+
+            <div class="btn-group">
+                <button class="btn btn-jpg" onclick="downloadJPG()">JPG ডাউনলোড</button>
+                <button class="btn btn-pdf" onclick="downloadPDF()">PDF ডাউনলোড</button>
+            </div>
+        </div>
+
+        <!-- ডান পাশের লাইভ প্রিভিউ -->
+        <div class="preview-wrapper">
+            <div id="certificate">
+                <div class="outer-border">
+                    <div class="inner-border">
+                        <div class="corner top-left"></div>
+                        <div class="corner top-right"></div>
+                        <div class="corner bottom-left"></div>
+                        <div class="corner bottom-right"></div>
+
+                        <div class="watermark" id="watermarkText">আদর্শ কম্পিউটার</div>
+
+                        <!-- হেডার -->
+                        <div class="cert-header">
+                            <img id="certLogo" class="cert-logo" src="" alt="Logo">
+                            <div class="inst-name" id="instNameDisplay">আদর্শ কম্পিউটার ট্রেনিং ইনস্টিটিউট</div>
+                            <div class="inst-address" id="instAddrDisplay">রায়পুরা, নরসিংদী, বাংলাদেশ</div>
+                            <div class="cert-badge" id="certTitleDisplay">সনদপত্র / CERTIFICATE</div>
+                        </div>
+
+                        <!-- বডি -->
+                        <div class="cert-body">
+                            <div class="present-text">এই মর্মে প্রত্যয়ন ও সনদ প্রদান করা যাচ্ছে যে,</div>
+                            <div class="recipient-name" id="recNameDisplay">সালমান ফারসী</div>
+                            <div class="recipient-details" id="recDetailsDisplay">পিতা: মোঃ আব্দুল করিম | ঠিকানা: বাঁশগাড়ী, রায়পুরা, নরসিংদী</div>
+                            <div class="cert-description" id="descDisplay">
+                                তিনি অত্র প্রতিষ্ঠান থেকে ৩ মাস মেয়াদী "অফিস অ্যাপ্লিকেশন ও গ্রাফিক ডিজাইন" কোর্সটি অত্যন্ত সফলতা ও কৃতিত্বের সাথে সম্পন্ন করেছেন। আমরা তাঁর উজ্জ্বল ভবিষ্যৎ ও সর্বাঙ্গীণ মঙ্গল কামনা করি।
+                            </div>
+                        </div>
+
+                        <!-- ফুটার -->
+                        <div class="cert-footer">
+                            <div class="footer-box">
+                                <div style="font-weight: 600; color: #1a2a44; margin-bottom: 5px;" id="dateDisplay">০৫ ডিসেম্বর, ২০২৬</div>
+                                <div class="line">তারিখ</div>
+                            </div>
+
+                            <!-- অটোমেটিক গোল অফিসিয়াল সীল -->
+                            <div class="auto-seal-container">
+                                <svg id="autoSealSvg" viewBox="0 0 200 200">
+                                    <defs>
+                                        <!-- উপরের বৃত্তাকার টেক্সট পাথ -->
+                                        <path id="topArc" d="M 28, 100 A 72,72 0 1,1 172,100" />
+                                        <!-- নিচের বৃত্তাকার টেক্সট পাথ -->
+                                        <path id="bottomArc" d="M 175, 105 A 75,75 0 0,1 25,105" />
+                                    </defs>
+                                    
+                                    <!-- বাইরের ও ভেতরের বৃত্ত -->
+                                    <circle cx="100" cy="100" r="92" fill="none" stroke="#1e3a8a" stroke-width="3.5"/>
+                                    <circle cx="100" cy="100" r="86" fill="none" stroke="#1e3a8a" stroke-width="1.2" stroke-dasharray="3,2"/>
+                                    <circle cx="100" cy="100" r="56" fill="none" stroke="#1e3a8a" stroke-width="2"/>
+
+                                    <!-- প্রতিষ্ঠানের নাম (গোল হয়ে) -->
+                                    <text fill="#1e3a8a" font-size="13.5" font-weight="700" letter-spacing="1">
+                                        <textPath href="#topArc" startOffset="50%" text-anchor="middle" id="sealInstName">
+                                            আদর্শ কম্পিউটার ট্রেনিং ইনস্টিটিউট
+                                        </textPath>
+                                    </text>
+
+                                    <!-- প্রতিষ্ঠানের ঠিকানা (নিচে গোল হয়ে) -->
+                                    <text fill="#1e3a8a" font-size="12" font-weight="600" letter-spacing="0.8">
+                                        <textPath href="#bottomArc" startOffset="50%" text-anchor="middle" id="sealInstAddr">
+                                            রায়পুরা, নরসিংদী, বাংলাদেশ
+                                        </textPath>
+                                    </text>
+
+                                    <!-- মাঝখানের লেখা -->
+                                    <text x="100" y="96" fill="#1e3a8a" font-size="13" font-weight="700" text-anchor="middle">অফিসিয়াল সীল</text>
+                                    <text x="100" y="114" fill="#1e3a8a" font-size="11" font-weight="700" text-anchor="middle">★ VERIFIED ★</text>
+                                </svg>
+                            </div>
+
+                            <div class="footer-box">
+                                <img id="sigImg" class="sig-img" src="" alt="Signature">
+                                <div class="line" id="sigNameDisplay">পরিচালক / অধ্যক্ষ</div>
+                                <div class="sub-line" id="sigInstDisplay">আদর্শ কম্পিউটার ট্রেনিং ইনস্টিটিউট</div>
+                            </div>
+                        </div>
+
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // লাইভ প্রিভিউ এবং অটো সীল আপডেট ফাংশন
+        function updateCert() {
+            const instName = document.getElementById('instNameInput').value;
+            const instAddr = document.getElementById('instAddrInput').value;
+            const certTitle = document.getElementById('certTitleInput').value;
+            const recName = document.getElementById('recNameInput').value;
+            const recDetails = document.getElementById('recDetailsInput').value;
+            const desc = document.getElementById('descInput').value;
+            const dateVal = document.getElementById('dateInput').value;
+            const sigName = document.getElementById('sigNameInput').value;
+
+            document.getElementById('instNameDisplay').innerText = instName;
+            document.getElementById('instAddrDisplay').innerText = instAddr;
+            document.getElementById('certTitleDisplay').innerText = certTitle;
+            document.getElementById('recNameDisplay').innerText = recName;
+            document.getElementById('recDetailsDisplay').innerText = recDetails;
+            document.getElementById('descDisplay').innerText = desc;
+            document.getElementById('dateDisplay').innerText = dateVal;
+            document.getElementById('sigNameDisplay').innerText = sigName;
+            document.getElementById('sigInstDisplay').innerText = instName;
+
+            // ওয়াটারমার্ক ও অটো সীলের লেখা আপডেট
+            document.getElementById('watermarkText').innerText = instName.split(' ')[0] || 'CERTIFICATE';
+            document.getElementById('sealInstName').textContent = instName;
+            document.getElementById('sealInstAddr').textContent = instAddr;
+        }
+
+        // লোগো আপলোড প্রিভিউ
+        document.getElementById('logoInput').addEventListener('change', function(e) {
+            const file = e.target.files[0];
+            if (file) {
+                const reader = new FileReader();
+                reader.onload = function(event) {
+                    const img = document.getElementById('certLogo');
+                    img.src = event.target.result;
+                    img.style.display = 'block';
+                }
+                reader.readAsDataURL(file);
+            }
+        });
+
+        // স্বাক্ষর আপলোড প্রিভিউ
+        document.getElementById('sigInput').addEventListener('change', function(e) {
+            const file = e.target.files[0];
+            if (file) {
+                const reader = new FileReader();
+                reader.onload = function(event) {
+                    const img = document.getElementById('sigImg');
+                    img.src = event.target.result;
+                    img.style.display = 'block';
+                }
+                reader.readAsDataURL(file);
+            }
+        });
+
+        // JPG ডাউনলোড ফাংশন
+        function downloadJPG() {
+            const certElement = document.getElementById('certificate');
+            const recName = document.getElementById('recNameInput').value || 'Certificate';
+            
+            html2canvas(certElement, { scale: 3, useCORS: true }).then(canvas => {
+                const link = document.createElement('a');
+                link.download = `${recName}_Certificate.jpg`;
+                link.href = canvas.toDataURL('image/jpeg', 0.98);
+                link.click();
+            });
+        }
+
+        // PDF ডাউনলোড ফাংশন
+        function downloadPDF() {
+            const { jsPDF } = window.jspdf;
+            const certElement = document.getElementById('certificate');
+            const recName = document.getElementById('recNameInput').value || 'Certificate';
+
+            html2canvas(certElement, { scale: 3, useCORS: true }).then(canvas => {
+                const imgData = canvas.toDataURL('image/jpeg', 0.98);
+                const pdf = new jsPDF('landscape', 'mm', 'a4');
+                const pdfWidth = pdf.internal.pageSize.getWidth();
+                const pdfHeight = pdf.internal.pageSize.getHeight();
+                
+                pdf.addImage(imgData, 'JPEG', 0, 0, pdfWidth, pdfHeight);
+                pdf.save(`${recName}_Certificate.pdf`);
+            });
+        }
+    </script>
+</body>
+</html>
